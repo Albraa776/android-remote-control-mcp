@@ -3,6 +3,22 @@ package com.danielealbano.androidremotecontrolmcp.services.accessibility
 import android.view.KeyEvent
 
 /**
+ * A snapshot window of a text field around the cursor, compatible with Android 9 (API 28).
+ * Mirrors the fields of android.view.inputmethod.SurroundingText, which was only added in API 31.
+ *
+ * @property text The text window returned.
+ * @property selectionStart Start of the selection within [text].
+ * @property selectionEnd End of the selection within [text].
+ * @property offset Offset of the window in the whole field.
+ */
+data class SurroundingTextData(
+    val text: CharSequence,
+    val selectionStart: Int,
+    val selectionEnd: Int,
+    val offset: Int,
+)
+
+/**
  * Abstraction over AccessibilityInputConnection operations for natural text input.
  * Wraps the InputMethod API (API 33+) provided by the AccessibilityService
  * with FLAG_INPUT_METHOD_EDITOR.
