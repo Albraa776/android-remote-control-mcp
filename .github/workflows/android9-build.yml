@@ -100,6 +100,11 @@ jobs:
           path: .dbip-cache
           key: dbip-csv-${{ steps.dbip-month.outputs.month }}
 
+      - name: Drop native tunnel libraries (not used; shrinks APK)
+        run: |
+          rm -rf app/src/main/jniLibs
+          echo "jniLibs after removal:" && ls -la app/src/main/jniLibs 2>/dev/null || true
+
       - name: Build GMS debug APK
         run: ./gradlew assembleGmsDebug --stacktrace
 
@@ -109,6 +114,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -lh app/build/outputs/apk/gms/debug/
+          unzip -l app/build/outputs/apk/gms/debug/app-gms-debug.apk | sort -k1 -n | tail -15 || true
           TAG=android9-debug-latest
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Android 9 debug build" --notes "Automated Android 9 build of ARC MCP (minSdk 28)" --prerelease
           gh release upload "$TAG" app/build/outputs/apk/gms/debug/app-gms-debug.apk -R "$GITHUB_REPOSITORY" --clobber
