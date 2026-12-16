@@ -18,6 +18,7 @@ object ArcTunnelCtNotifier {
     private const val REQUEST_CODE = 4
 
     /** Posts (or updates) the alert; no-op without POST_NOTIFICATIONS. */
+    @android.annotation.SuppressLint("MissingPermission")
     fun post(
         context: Context,
         fqdn: String,

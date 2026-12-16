@@ -300,6 +300,7 @@ internal class WifiNetworkCallback : ConnectivityManager.NetworkCallback {
         this.lost = lost
     }
 
+    @android.annotation.SuppressLint("NewApi")
     constructor(
         flags: Int,
         capabilitiesChanged: (Network, NetworkCapabilities) -> Unit,

@@ -20,6 +20,7 @@ object OAuthApprovalNotifier {
     const val NOTIFICATION_ID = 1002
 
     /** Posts (or updates) the pending-approvals notification. No-op if POST_NOTIFICATIONS is not granted. */
+    @android.annotation.SuppressLint("MissingPermission")
     fun post(
         context: Context,
         count: Int,

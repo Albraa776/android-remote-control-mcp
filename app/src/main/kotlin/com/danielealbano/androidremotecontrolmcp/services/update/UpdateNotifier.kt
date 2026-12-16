@@ -29,6 +29,7 @@ class UpdateNotifierImpl
     constructor(
         @param:ApplicationContext private val context: Context,
     ) : UpdateNotifier {
+        @android.annotation.SuppressLint("MissingPermission")
         override fun notifyUpdateAvailable(
             versionName: String,
             releaseUrl: String,

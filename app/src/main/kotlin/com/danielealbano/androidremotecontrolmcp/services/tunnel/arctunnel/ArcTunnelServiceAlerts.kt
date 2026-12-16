@@ -43,6 +43,7 @@ class ArcTunnelServiceAlertsImpl
                 channel?.importance != NotificationManager.IMPORTANCE_NONE
         }
 
+        @android.annotation.SuppressLint("MissingPermission")
         override fun show(problem: ArcTunnelServiceProblem) {
             if (!com.danielealbano.androidremotecontrolmcp.utils.PermissionUtils.isNotificationPermissionGranted(context)) return
             val statusPage =

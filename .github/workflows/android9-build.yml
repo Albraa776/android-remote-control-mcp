@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android9-build-${{ github.ref }}
@@ -102,6 +102,16 @@ jobs:
 
       - name: Build GMS debug APK
         run: ./gradlew assembleGmsDebug --stacktrace
+
+      - name: Publish APK to release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -lh app/build/outputs/apk/gms/debug/
+          TAG=android9-debug-latest
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Android 9 debug build" --notes "Automated Android 9 build of ARC MCP (minSdk 28)" --prerelease
+          gh release upload "$TAG" app/build/outputs/apk/gms/debug/app-gms-debug.apk -R "$GITHUB_REPOSITORY" --clobber
 
       - name: Upload GMS debug APK
         if: always()

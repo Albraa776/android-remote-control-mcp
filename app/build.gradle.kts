@@ -222,6 +222,11 @@ android {
         targetSdk = 34
         versionCode = versionCodeProp
         versionName = versionNameProp
+        ndk {
+            // This fork targets the Galaxy S8 (SM-G950U, arm64-v8a); keeping only this ABI keeps the APK small
+            // enough to transfer over a slow connection.
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     // Distribution flavors: `gms` (full app, GitHub/Play) and `foss` (F-Droid, no Google Play Services).

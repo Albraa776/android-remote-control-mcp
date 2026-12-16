@@ -33,6 +33,7 @@ class ElevationApprovalNotifierImpl
                 importance != NotificationManager.IMPORTANCE_NONE
         }
 
+        @android.annotation.SuppressLint("MissingPermission")
         override fun post(request: PendingElevation) {
             if (!PermissionUtils.isNotificationPermissionGranted(context)) {
                 return
