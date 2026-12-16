@@ -34,8 +34,10 @@ class ShellScriptBuilder(
             "echo \"\$\$ \$($idPath -u)\"; umask 0007; cd -- \"\$1\" || exit $EXIT_CANNOT_ENTER_WORKDIR; " +
                 "exec $shellPath -c \"\$2\" </dev/null"
         val exports = envs.entries.joinToString("") { (name, value) -> "export $name=${quoteForShell(value)}\n" }
+        // `setsid -w` (wait) exists in newer Android toybox; Android 9's setsid has no -w flag but waits by default.
+        val waitFlag = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) "-w " else ""
         return exports +
-            "exec $setsidPath -w $shellPath -c ${quoteForShell(inner)} sh " +
+            "exec $setsidPath ${waitFlag}$shellPath -c ${quoteForShell(inner)} sh " +
             "${quoteForShell(workdir)} ${quoteForShell(command)}\n"
     }
 

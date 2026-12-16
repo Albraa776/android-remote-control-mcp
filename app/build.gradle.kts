@@ -310,6 +310,9 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
+            // ONNX Runtime only backs the optional on-device Privacy Mode (off by default, model not bundled);
+            // leaving its 32 MB native library out keeps the APK small for the slow transfer link.
+            excludes += "**/libonnxruntime*.so"
         }
     }
 }
@@ -508,11 +511,9 @@ androidComponents {
             "com.danielealbano.androidremotecontrolmcp.${variant.flavorName}.debug",
         )
     }
-    onVariants { variant ->
-        // Registered as a generated assets source — the generation runs only for variants that package
-        // assets (assemble/lint-vital), never for the unit-test path, which uses the committed fixture.
-        variant.sources.assets?.addGeneratedSourceDirectory(generateLocationDb, GenerateLocationDbTask::outputDir)
-    }
+    // The 96 MB DB-IP geolocation asset is not packaged in this Android 9 fork: it keeps the APK small for the
+    // slow transfer link, and DbIpGeoResolver degrades to null when the asset is absent (the location IP lookup is
+    // purely informational). The generateLocationDb task is therefore left unregistered from the variants.
 }
 
 tasks.withType<Test> {

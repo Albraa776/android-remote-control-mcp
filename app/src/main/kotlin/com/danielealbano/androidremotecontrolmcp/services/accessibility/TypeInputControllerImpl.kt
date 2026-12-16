@@ -6,23 +6,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import javax.inject.Inject
 
 /**
- * A snapshot of the text around the cursor, compatible with Android 9 (API 28).
- * Mirrors the fields of android.view.inputmethod.SurroundingText (which was added in API 31).
- *
- * @property text The text window returned.
- * @property selectionStart Start of the selection within [text].
- * @property selectionEnd End of the selection within [text].
- * @property offset Offset of [text] in the whole field, or -1 when unknown. This implementation always returns
- *   the whole field starting at 0.
- */
-data class SurroundingTextData(
-    val text: CharSequence,
-    val selectionStart: Int,
-    val selectionEnd: Int,
-    val offset: Int,
-)
-
-/**
  * Node-action based implementation of [TypeInputController] that works on every supported API level
  * (Android 9 / API 28 and newer).
  *
@@ -30,6 +13,10 @@ data class SurroundingTextData(
  * exist on Android 9, so this implementation reads the focused editable node through the accessibility
  * tree and edits it with `ACTION_SET_TEXT` / `ACTION_SET_SELECTION`, which have existed since API 21/18.
  * The method contract (read-back verification, selection handling, password detection) is preserved.
+ *
+ * Some fields (for example Samsung's Settings search box) do not implement `ACTION_SET_SELECTION`. For them the
+ * controller remembers the last requested selection for the current text as a virtual selection so insert,
+ * delete and select-all still operate at the right position.
  */
 class TypeInputControllerImpl
     @Inject
@@ -41,6 +28,15 @@ class TypeInputControllerImpl
             val selectionStart: Int,
             val selectionEnd: Int,
         )
+
+        @Volatile
+        private var pendingText: String? = null
+
+        @Volatile
+        private var pendingStart: Int = -1
+
+        @Volatile
+        private var pendingEnd: Int = -1
 
         private inline fun <T> withFocusedNode(block: (AccessibilityNodeInfo?) -> T): T {
             val node = focusedEditableNode()
@@ -96,14 +92,31 @@ class TypeInputControllerImpl
         private fun isEditableNode(node: AccessibilityNodeInfo): Boolean =
             node.isEditable || node.className?.toString()?.contains("EditText") == true
 
+        private fun rememberSelection(
+            text: String,
+            start: Int,
+            end: Int,
+        ) {
+            pendingText = text
+            pendingStart = start
+            pendingEnd = end
+        }
+
         private fun readState(node: AccessibilityNodeInfo): FieldState {
             val text = node.text?.toString().orEmpty()
             val length = text.length
-            var start = node.textSelectionStart
-            var end = node.textSelectionEnd
-            if (start < 0 || start > length || end < 0 || end > length) {
-                start = length
-                end = length
+            var start: Int
+            var end: Int
+            if (pendingText == text && pendingStart in 0..length && pendingEnd in 0..length) {
+                start = pendingStart
+                end = pendingEnd
+            } else {
+                start = node.textSelectionStart
+                end = node.textSelectionEnd
+                if (start < 0 || start > length || end < 0 || end > length) {
+                    start = length
+                    end = length
+                }
             }
             if (start > end) {
                 val swap = start
@@ -123,7 +136,9 @@ class TypeInputControllerImpl
                     putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
                     putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
                 }
-            return node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments)
+            return runCatching {
+                node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, arguments)
+            }.getOrDefault(false)
         }
 
         private fun applyText(
@@ -142,6 +157,7 @@ class TypeInputControllerImpl
             if (applied) {
                 val position = cursor.coerceIn(0, newText.length)
                 setSelectionOnNode(node, position, position)
+                rememberSelection(newText, position, position)
             }
             return applied
         }
@@ -168,10 +184,14 @@ class TypeInputControllerImpl
         ): Boolean =
             withFocusedNode { node ->
                 if (node == null) return@withFocusedNode false
-                val length = node.text?.toString().orEmpty().length
+                val text = node.text?.toString().orEmpty()
+                val length = text.length
                 val clampedStart = start.coerceIn(0, length)
                 val clampedEnd = end.coerceIn(0, length)
                 setSelectionOnNode(node, clampedStart, clampedEnd)
+                // Also remembered as a virtual selection for fields that do not implement ACTION_SET_SELECTION.
+                rememberSelection(text, clampedStart, clampedEnd)
+                true
             }
 
         override fun getSurroundingText(
@@ -182,11 +202,19 @@ class TypeInputControllerImpl
             withFocusedNode { node ->
                 if (node == null) return@withFocusedNode null
                 val state = readState(node)
+                val length = state.text.length
+                val before = beforeLength.coerceAtLeast(0)
+                val after = afterLength.coerceAtLeast(0)
+                val windowStart = (state.selectionStart - before).coerceAtLeast(0)
+                val windowEnd = (state.selectionEnd + after).coerceAtMost(length)
+                if (windowStart > windowEnd) {
+                    return@withFocusedNode SurroundingTextData("", 0, 0, windowStart)
+                }
                 SurroundingTextData(
-                    text = state.text,
-                    selectionStart = state.selectionStart,
-                    selectionEnd = state.selectionEnd,
-                    offset = 0,
+                    text = state.text.substring(windowStart, windowEnd),
+                    selectionStart = state.selectionStart - windowStart,
+                    selectionEnd = state.selectionEnd - windowStart,
+                    offset = windowStart,
                 )
             }
 
@@ -194,8 +222,10 @@ class TypeInputControllerImpl
             withFocusedNode { node ->
                 if (node == null) return@withFocusedNode false
                 if (id == android.R.id.selectAll) {
-                    val length = node.text?.toString().orEmpty().length
-                    setSelectionOnNode(node, 0, length)
+                    val text = node.text?.toString().orEmpty()
+                    setSelectionOnNode(node, 0, text.length)
+                    rememberSelection(text, 0, text.length)
+                    true
                 } else {
                     false
                 }
