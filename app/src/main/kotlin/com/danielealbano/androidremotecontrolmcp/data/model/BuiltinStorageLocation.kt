@@ -62,7 +62,9 @@ enum class BuiltinStorageLocation(
         collections =
             listOf(
                 MediaCollection(
-                    collectionUriProvider = { MediaStore.Downloads.EXTERNAL_CONTENT_URI },
+                    // "content://media/external/downloads": MediaStore.Downloads.EXTERNAL_CONTENT_URI (API 29) expressed
+                    // as a literal so the class is never resolved on Android 9.
+                    collectionUriProvider = { Uri.parse("content://media/external/downloads") },
                     readMediaPermission = null,
                     mimeTypePrefix = null,
                     typeLabel = "files",

@@ -76,12 +76,14 @@ class AndroidCallsPlatform
                 handle.id.toIntOrNull() ?: SubscriptionManager.INVALID_SUBSCRIPTION_ID
             }
 
+        @Suppress("DEPRECATION")
         private fun defaultVoiceSubscriptionId(): Int =
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                 SubscriptionManager.getDefaultVoiceSubscriptionId()
             } else {
-                @Suppress("DEPRECATION")
-                SubscriptionManager.getDefaultVoiceSubId()
+                // getDefaultVoiceSubscriptionId() was added in API 29; getDefaultSubscriptionId() is the public
+                // pre-29 equivalent available in the Android 9 SDK.
+                SubscriptionManager.getDefaultSubscriptionId()
             }
 
         @RequiresPermission(Manifest.permission.READ_PHONE_NUMBERS)
@@ -109,18 +111,18 @@ class AndroidCallsPlatform
             }
 
         @Suppress("DEPRECATION")
-        override suspend fun currentCallNumber(subscriptionId: Int): String? =
-            withContext(ioDispatcher) {
-                val manager = telephony.createForSubscriptionId(subscriptionId)
-                val first = CompletableDeferred<String?>()
-                val listener = CallStateListener { _, number -> first.complete(number) }
-                manager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
-                try {
-                    withTimeoutOrNull(CURRENT_NUMBER_TIMEOUT_MS) { first.await() }?.takeIf { it.isNotEmpty() }
-                } finally {
-                    manager.listen(listener, PhoneStateListener.LISTEN_NONE)
-                }
+        override suspend fun currentCallNumber(subscriptionId: Int): String? {
+            val manager = telephony.createForSubscriptionId(subscriptionId)
+            val first = CompletableDeferred<String?>()
+            // PhoneStateListener's public no-arg constructor binds to the caller's Looper, so it is created on main.
+            val listener = runOnMainThread { CallStateListener { _, number -> first.complete(number) } }
+            manager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
+            return try {
+                withTimeoutOrNull(CURRENT_NUMBER_TIMEOUT_MS) { first.await() }?.takeIf { it.isNotEmpty() }
+            } finally {
+                manager.listen(listener, PhoneStateListener.LISTEN_NONE)
             }
+        }
 
         override suspend fun inCallAudio(): Boolean =
             withContext(ioDispatcher) {
@@ -154,9 +156,30 @@ class AndroidCallsPlatform
         @Suppress("DEPRECATION")
         override fun registerCallStateListener(callback: (state: Int, number: String?) -> Unit): AutoCloseable {
             val manager = telephony
-            val listener = CallStateListener(callback)
+            val listener = runOnMainThread { CallStateListener(callback) }
             manager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
             return AutoCloseable { manager.listen(listener, PhoneStateListener.LISTEN_NONE) }
+        }
+
+        /** Instantiates [block] on the main thread (which has the Looper the no-arg PhoneStateListener binds to). */
+        private fun <T> runOnMainThread(block: () -> T): T {
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return block()
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var result: Any? = null
+            var failure: Throwable? = null
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try {
+                    result = block()
+                } catch (t: Throwable) {
+                    failure = t
+                } finally {
+                    latch.countDown()
+                }
+            }
+            latch.await()
+            failure?.let { throw it }
+            @Suppress("UNCHECKED_CAST")
+            return result as T
         }
     }
 
@@ -164,7 +187,7 @@ class AndroidCallsPlatform
 @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 private class CallStateListener(
     private val onState: (state: Int, number: String?) -> Unit,
-) : PhoneStateListener(android.os.Looper.getMainLooper()) {
+) : PhoneStateListener() {
     override fun onCallStateChanged(
         state: Int,
         phoneNumber: String?,
