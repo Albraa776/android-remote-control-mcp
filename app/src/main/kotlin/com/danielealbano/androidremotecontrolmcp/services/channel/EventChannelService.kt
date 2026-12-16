@@ -113,9 +113,18 @@ class EventChannelService : Service() {
         return START_STICKY
     }
 
+    private fun startForegroundCompat(type: Int) {
+        // The 3-argument startForeground(id, notification, foregroundServiceType) overload needs API 29.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, buildForegroundNotification(), type)
+        } else {
+            startForeground(NOTIFICATION_ID, buildForegroundNotification())
+        }
+    }
+
     private fun handleStart(fromUi: Boolean) {
         val type = channelServiceTypeFor(fromUi)
-        startForeground(NOTIFICATION_ID, buildForegroundNotification(), type)
+        startForegroundCompat(type)
         foregroundServiceType = type
         notificationLanguages.register(this)
 
@@ -171,7 +180,7 @@ class EventChannelService : Service() {
             val type = channelServiceTypeFor(fromUi = true)
             if (type != foregroundServiceType) {
                 try {
-                    startForeground(NOTIFICATION_ID, buildForegroundNotification(), type)
+                    startForegroundCompat(type)
                     foregroundServiceType = type
                 } catch (e: SecurityException) {
                     Logger.w(TAG, "Foreground service type unchanged: ${e.javaClass.simpleName}")
@@ -333,7 +342,9 @@ internal fun channelServiceType(
 private fun Context.channelServiceTypeFor(fromUi: Boolean): Int =
     channelServiceType(
         PermissionUtils.isLocationPermissionGranted(this),
-        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+        // ACCESS_BACKGROUND_LOCATION was added in Android 10; on older releases the location permission suffices.
+        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
             PackageManager.PERMISSION_GRANTED,
         fromUi,
     )

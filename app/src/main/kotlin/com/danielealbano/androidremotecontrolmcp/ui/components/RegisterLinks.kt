@@ -197,5 +197,9 @@ object RegisterLinks {
     ): String? = defaultPackage?.takeIf { it in browsers }
 
     /** Percent-encoding for a query value, with `%20` (not `+`) for a space. */
-    private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
+    private fun encode(value: String): String =
+        runCatching {
+            // URLEncoder.encode(String, Charset) was added in API 33; the String-name overload exists since API 1.
+            java.net.URLEncoder.encode(value, "UTF-8")
+        }.getOrElse { value }.replace("+", "%20")
 }

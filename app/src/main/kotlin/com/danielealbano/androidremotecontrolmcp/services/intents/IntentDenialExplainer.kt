@@ -77,12 +77,13 @@ class IntentDenialExplainer
                 null
             }
 
+        @Suppress("DEPRECATION")
         private fun declaredPermissions(): Set<String> =
             try {
                 context.packageManager
                     .getPackageInfo(
                         context.packageName,
-                        PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
+                        PackageManager.GET_PERMISSIONS,
                     ).requestedPermissions
                     .orEmpty()
                     .toSet()

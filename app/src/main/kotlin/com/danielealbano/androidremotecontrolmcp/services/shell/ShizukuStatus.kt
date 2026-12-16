@@ -59,11 +59,12 @@ class ShizukuStatusProviderImpl
                 }
             }.getOrDefault(ShizukuState.NotRunning)
 
+        @Suppress("DEPRECATION")
         private fun isInstalled(): Boolean =
             runCatching {
                 context.packageManager.getPackageInfo(
                     ShizukuProvider.MANAGER_APPLICATION_ID,
-                    PackageManager.PackageInfoFlags.of(0),
+                    0,
                 )
             }.isSuccess
     }

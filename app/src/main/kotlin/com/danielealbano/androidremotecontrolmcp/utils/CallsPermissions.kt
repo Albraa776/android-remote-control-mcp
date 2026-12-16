@@ -34,6 +34,8 @@ object CallsPermissions {
      */
     fun isCallingSupported(context: Context): Boolean {
         val packageManager = context.packageManager
-        return packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING)
+        // FEATURE_TELEPHONY_CALLING was added in Android 14; older releases expose the generic telephony feature.
+        return packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING) ||
+            (android.os.Build.VERSION.SDK_INT < 34 && packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY))
     }
 }

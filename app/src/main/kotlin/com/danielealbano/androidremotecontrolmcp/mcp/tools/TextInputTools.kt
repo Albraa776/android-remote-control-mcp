@@ -5,7 +5,6 @@ package com.danielealbano.androidremotecontrolmcp.mcp.tools
 import android.os.Bundle
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.inputmethod.SurroundingText
 import com.danielealbano.androidremotecontrolmcp.data.model.ToolPermissionsConfig
 import com.danielealbano.androidremotecontrolmcp.mcp.McpToolException
 import com.danielealbano.androidremotecontrolmcp.privacy.PlaceholderSubstitutor
@@ -18,6 +17,7 @@ import com.danielealbano.androidremotecontrolmcp.services.accessibility.Accessib
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.ActionExecutor
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.CachedNode
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.ElementFinder
+import com.danielealbano.androidremotecontrolmcp.services.accessibility.SurroundingTextData
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.TypeInputController
 import com.danielealbano.androidremotecontrolmcp.services.accessibility.WindowData
 import io.modelcontextprotocol.kotlin.sdk.server.Server
@@ -278,7 +278,7 @@ private fun preRetryLengthCheckPassed(
  * (fewer than MAX_SURROUNDING_TEXT_LENGTH characters before the cursor), or null when neither holds (a field that
  * reports no offset, like a Compose text field, with the cursor further in) or the read failed.
  */
-private fun typedLength(window: SurroundingText?): Int? =
+private fun typedLength(window: SurroundingTextData?): Int? =
     when {
         window == null -> null
         window.offset >= 0 -> window.offset + window.text.length
@@ -530,7 +530,7 @@ internal fun readWholeField(
 }
 
 /** Whether [window], read with MAX_SURROUNDING_TEXT_LENGTH asked on each side of the cursor, holds the whole field. */
-private fun coversField(window: SurroundingText): Boolean =
+private fun coversField(window: SurroundingTextData): Boolean =
     window.selectionStart < MAX_SURROUNDING_TEXT_LENGTH &&
         window.text.length - window.selectionEnd < MAX_SURROUNDING_TEXT_LENGTH
 
@@ -1301,6 +1301,7 @@ class PressKeyTool
     constructor(
         private val actionExecutor: ActionExecutor,
         private val accessibilityServiceProvider: AccessibilityServiceProvider,
+        private val typeInputController: TypeInputController,
     ) {
         @Suppress("ThrowsCount")
         suspend fun execute(arguments: JsonObject?): CallToolResult {
@@ -1359,12 +1360,22 @@ class PressKeyTool
                     )
 
             try {
-                val success =
-                    focusedNode.performAction(
-                        AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id,
-                    )
-                if (!success) {
-                    throw McpToolException.ActionFailed("ENTER key action failed")
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    val success =
+                        focusedNode.performAction(
+                            AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id,
+                        )
+                    if (!success) {
+                        throw McpToolException.ActionFailed("ENTER key action failed")
+                    }
+                } else {
+                    // ACTION_IME_ENTER was added in API 30; on Android 9 commit a newline through the focused field.
+                    val down = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER)
+                    val up = android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ENTER)
+                    val sent = typeInputController.sendKeyEvent(down) || typeInputController.sendKeyEvent(up)
+                    if (!sent) {
+                        throw McpToolException.ActionFailed("ENTER key action failed")
+                    }
                 }
             } finally {
                 @Suppress("DEPRECATION")
@@ -1534,7 +1545,8 @@ fun registerTextInputTools(
         ).register(registrar, toolNamePrefix)
     }
     if (perms.isToolEnabled(PressKeyTool.TOOL_NAME)) {
-        PressKeyTool(actionExecutor, accessibilityServiceProvider).register(registrar, toolNamePrefix)
+        PressKeyTool(actionExecutor, accessibilityServiceProvider, typeInputController)
+            .register(registrar, toolNamePrefix)
     }
 }
 

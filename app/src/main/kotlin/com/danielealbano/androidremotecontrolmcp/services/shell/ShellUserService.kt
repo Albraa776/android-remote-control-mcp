@@ -14,8 +14,9 @@ private const val TAG = "MCP:ShellUserService"
 class ShellUserService(
     context: Context,
 ) : IShellService.Stub() {
+    @Suppress("DEPRECATION")
     private val appUid =
-        context.packageManager.getPackageUid(context.packageName, PackageManager.PackageInfoFlags.of(0))
+        context.packageManager.getPackageUid(context.packageName, 0)
     private val host = ShellProcessHost(ShellScriptBuilder.ANDROID_SHELL_PATH, ::killProcessGroup)
 
     init {

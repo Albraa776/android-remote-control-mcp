@@ -251,13 +251,19 @@ class StorageLocationProviderImpl
             }
         }
 
+        private fun effectiveReadPermission(collection: com.danielealbano.androidremotecontrolmcp.data.model.MediaCollection): String? =
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+                // Android 9 gates all shared-storage reads with READ_EXTERNAL_STORAGE.
+                android.Manifest.permission.READ_EXTERNAL_STORAGE
+            } else {
+                collection.readMediaPermission
+            }
+
         private fun buildBuiltinName(entry: BuiltinStorageLocation): BuiltinLocationName {
-            val permissioned = entry.collections.filter { it.readMediaPermission != null }
+            val permissioned =
+                entry.collections.mapNotNull { collection -> effectiveReadPermission(collection)?.let { collection to it } }
             if (permissioned.isEmpty()) return BuiltinLocationName(entry, BuiltinReadAccess.OWNED_ONLY)
-            val granted =
-                permissioned.filter { collection ->
-                    collection.readMediaPermission?.let(permissionChecker::hasPermission) == true
-                }
+            val granted = permissioned.filter { (_, permission) -> permissionChecker.hasPermission(permission) }
             return when {
                 granted.size == permissioned.size -> {
                     BuiltinLocationName(entry, BuiltinReadAccess.ALL_FILES)
@@ -275,20 +281,18 @@ class StorageLocationProviderImpl
                     BuiltinLocationName(
                         entry,
                         BuiltinReadAccess.MIXED,
-                        allKinds = granted.map { it.typeLabel },
-                        ownedKinds = (permissioned - granted.toSet()).map { it.typeLabel },
+                        allKinds = granted.map { it.first.typeLabel },
+                        ownedKinds = (permissioned - granted.toSet()).map { it.first.typeLabel },
                     )
                 }
             }
         }
 
         private fun computeAccessLevel(entry: BuiltinStorageLocation): BuiltinAccessLevel {
-            val permissioned = entry.collections.filter { it.readMediaPermission != null }
+            val permissioned =
+                entry.collections.mapNotNull { collection -> effectiveReadPermission(collection)?.let { collection to it } }
             if (permissioned.isEmpty()) return BuiltinAccessLevel.OWNED_ONLY
-            val granted =
-                permissioned.filter { collection ->
-                    collection.readMediaPermission?.let(permissionChecker::hasPermission) == true
-                }
+            val granted = permissioned.filter { (_, permission) -> permissionChecker.hasPermission(permission) }
             return when {
                 granted.size == permissioned.size -> BuiltinAccessLevel.FULL
                 hasPartialVisualAccess(entry) -> BuiltinAccessLevel.PARTIAL

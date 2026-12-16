@@ -48,7 +48,11 @@ class AndroidArcTunnelKeyStore
                         KeyProperties.DIGEST_SHA512,
                     )
             if (challenge != null) {
-                builder.setAttestationChallenge(challenge).setDevicePropertiesAttestationIncluded(deviceProps)
+                builder.setAttestationChallenge(challenge)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    // KeyGenParameterSpec.Builder.setDevicePropertiesAttestationIncluded was added in API 31.
+                    builder.setDevicePropertiesAttestationIncluded(deviceProps)
+                }
             }
             KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, PROVIDER).apply {
                 initialize(builder.build())

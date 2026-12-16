@@ -195,7 +195,7 @@ class E2EConfigReceiver : BroadcastReceiver() {
             }
 
             // Without its zone index, which the start refuses with a clear error
-            InetAddresses.isNumericAddress(value.substringBefore('%')) -> {
+            com.danielealbano.androidremotecontrolmcp.utils.IpAddressUtils.isNumericAddress(value.substringBefore('%')) -> {
                 settingsRepository.updateSpecificBindAddress(value)
                 settingsRepository.updateBindingAddress(BindingAddress.SPECIFIC)
                 Log.i(TAG, "Binding address updated to the specific IP $value")

@@ -1,7 +1,6 @@
 package com.danielealbano.androidremotecontrolmcp.services.accessibility
 
 import android.view.KeyEvent
-import android.view.inputmethod.SurroundingText
 
 /**
  * Abstraction over AccessibilityInputConnection operations for natural text input.
@@ -69,13 +68,13 @@ interface TypeInputController {
      * @param beforeLength Characters to retrieve before cursor.
      * @param afterLength Characters to retrieve after cursor.
      * @param flags 0 or InputConnection.GET_TEXT_WITH_STYLES.
-     * @return SurroundingText, or null if unavailable.
+     * @return SurroundingTextData, or null if unavailable.
      */
     fun getSurroundingText(
         beforeLength: Int,
         afterLength: Int,
         flags: Int,
-    ): SurroundingText?
+    ): SurroundingTextData?
 
     /**
      * Performs a context menu action on the focused text field.

@@ -21,9 +21,10 @@ object NotificationDataExtractor {
             appNameCache.getOrPut(sbn.packageName) {
                 val pm = context.packageManager
                 try {
+                    @Suppress("DEPRECATION")
                     pm
                         .getApplicationLabel(
-                            pm.getApplicationInfo(sbn.packageName, PackageManager.ApplicationInfoFlags.of(0)),
+                            pm.getApplicationInfo(sbn.packageName, 0),
                         ).toString()
                 } catch (_: PackageManager.NameNotFoundException) {
                     Logger.d(TAG, "App not found for ${sbn.packageName}, using package name")

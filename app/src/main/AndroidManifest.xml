@@ -58,6 +58,10 @@
     <!-- Foreground service type for Event Channel (location for geofence/WiFi) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
+    <!-- Legacy shared storage for Android 9 (API 28); Android 10+ uses MediaStore/scoped storage instead -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <!-- Media read access (optional — enables "all files" mode for built-in storage locations) -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />

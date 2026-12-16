@@ -23,22 +23,33 @@ internal suspend fun reverseGeocode(
         return null
     }
     return try {
-        suspendCancellableCoroutine { cont ->
-            Geocoder(context, Locale.getDefault()).getFromLocation(
-                latitude,
-                longitude,
-                1,
-                object : Geocoder.GeocodeListener {
-                    override fun onGeocode(addresses: List<Address>) {
-                        cont.resume(addresses.firstOrNull()?.getAddressLine(0))
-                    }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            suspendCancellableCoroutine { cont ->
+                Geocoder(context, Locale.getDefault()).getFromLocation(
+                    latitude,
+                    longitude,
+                    1,
+                    object : Geocoder.GeocodeListener {
+                        override fun onGeocode(addresses: List<Address>) {
+                            cont.resume(addresses.firstOrNull()?.getAddressLine(0))
+                        }
 
-                    override fun onError(errorMessage: String?) {
-                        Log.d(TAG, "Geocoder onError: $errorMessage")
-                        cont.resume(null)
-                    }
-                },
-            )
+                        override fun onError(errorMessage: String?) {
+                            Log.d(TAG, "Geocoder onError: $errorMessage")
+                            cont.resume(null)
+                        }
+                    },
+                )
+            }
+        } else {
+            // Geocoder.GeocodeListener was added in API 33; use the legacy blocking call on Android 9.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                @Suppress("DEPRECATION")
+                Geocoder(context, Locale.getDefault())
+                    .getFromLocation(latitude, longitude, 1)
+                    ?.firstOrNull()
+                    ?.getAddressLine(0)
+            }
         }
     } catch (e: CancellationException) {
         throw e

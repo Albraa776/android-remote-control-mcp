@@ -34,11 +34,7 @@ class UpdateNotifierImpl
             releaseUrl: String,
         ) {
             // Silent no-op if the runtime notification permission is not granted (Android 13+).
-            if (ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
+            if (!com.danielealbano.androidremotecontrolmcp.utils.PermissionUtils.isNotificationPermissionGranted(context)) {
                 return
             }
 

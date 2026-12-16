@@ -158,11 +158,18 @@ class WifiEventListener(
 
     // Without FLAG_INCLUDE_LOCATION_INFO, Android 12 and later always hide the SSID and the BSSID from the callback
     private fun createNetworkCallback(): WifiNetworkCallback =
-        WifiNetworkCallback(
-            ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO,
-            ::handleCapabilitiesChanged,
-            ::handleLost,
-        )
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            WifiNetworkCallback(
+                ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO,
+                ::handleCapabilitiesChanged,
+                ::handleLost,
+            )
+        } else {
+            WifiNetworkCallback(
+                ::handleCapabilitiesChanged,
+                ::handleLost,
+            )
+        }
 
     private fun handleCapabilitiesChanged(
         network: Network,
@@ -175,7 +182,14 @@ class WifiEventListener(
             callbackHandler.removeCallbacks(goneNetworkCheck)
             reportGoneNetworks()
         }
-        val wifiInfo = caps.transportInfo as? WifiInfo ?: return
+        // NetworkCapabilities.getTransportInfo() needs API 29; on Android 9 read the active connection from WifiManager.
+        val wifiInfo =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                caps.transportInfo as? WifiInfo
+            } else {
+                @Suppress("DEPRECATION")
+                wifiManager?.connectionInfo?.takeIf { it.networkId != -1 }
+            } ?: return
         val cfg = currentConfig
         // A hidden SSID leaves the network as it was: onLost still ends it
         val ssid = listedSsid(wifiInfo, cfg) ?: return
@@ -271,11 +285,31 @@ class WifiEventListener(
 }
 
 /** The network callback of [WifiEventListener], keeping the [flags] it gives Android readable for the tests. */
-internal class WifiNetworkCallback(
-    val flags: Int,
-    private val capabilitiesChanged: (Network, NetworkCapabilities) -> Unit,
-    private val lost: (Network) -> Unit,
-) : ConnectivityManager.NetworkCallback(flags) {
+internal class WifiNetworkCallback : ConnectivityManager.NetworkCallback {
+    val flags: Int
+    private val capabilitiesChanged: (Network, NetworkCapabilities) -> Unit
+    private val lost: (Network) -> Unit
+
+    /** Pre-Android 12 constructor: ConnectivityManager.NetworkCallback(int flags) was added in API 31. */
+    constructor(
+        capabilitiesChanged: (Network, NetworkCapabilities) -> Unit,
+        lost: (Network) -> Unit,
+    ) : super() {
+        flags = 0
+        this.capabilitiesChanged = capabilitiesChanged
+        this.lost = lost
+    }
+
+    constructor(
+        flags: Int,
+        capabilitiesChanged: (Network, NetworkCapabilities) -> Unit,
+        lost: (Network) -> Unit,
+    ) : super(flags) {
+        this.flags = flags
+        this.capabilitiesChanged = capabilitiesChanged
+        this.lost = lost
+    }
+
     override fun onCapabilitiesChanged(
         network: Network,
         networkCapabilities: NetworkCapabilities,

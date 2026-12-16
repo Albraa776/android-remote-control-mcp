@@ -49,7 +49,9 @@ internal fun restartMcpServer(context: Context) {
 private fun restartMcpServerSwallowingFgs(context: Context) {
     try {
         restartMcpServer(context)
-    } catch (e: ForegroundServiceStartNotAllowedException) {
+    } catch (e: IllegalStateException) {
+        // ForegroundServiceStartNotAllowedException (API 31+) extends IllegalStateException, and referencing the
+        // API 31 class directly would fail to verify on Android 9.
         Log.w(TAG, "Cannot restart MCP server: foreground start not allowed (app not battery-exempt)", e)
     }
 }

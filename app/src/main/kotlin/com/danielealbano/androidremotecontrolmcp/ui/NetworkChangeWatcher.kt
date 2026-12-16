@@ -14,7 +14,7 @@ import android.os.Handler
 class NetworkChangeWatcher(
     private val connectivity: ConnectivityManager,
     private val handler: Handler,
-    private val request: NetworkRequest = NetworkRequest.Builder().clearCapabilities().build(),
+    private val request: NetworkRequest = allNetworksRequest(),
     private val onChange: () -> Unit,
 ) {
     private var started = false
@@ -43,3 +43,13 @@ class NetworkChangeWatcher(
         started = false
     }
 }
+
+/** A request matching every network. NetworkRequest.Builder.clearCapabilities() was added in API 30. */
+private fun allNetworksRequest(): NetworkRequest =
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        NetworkRequest.Builder().clearCapabilities().build()
+    } else {
+        // Before API 30 the default request matches the device's internet-capable networks, which is enough for
+        // refreshing the addresses shown in the UI.
+        NetworkRequest.Builder().build()
+    }

@@ -34,18 +34,17 @@ class ArcTunnelServiceAlertsImpl
         @ApplicationContext private val context: Context,
     ) : ArcTunnelServiceAlerts {
         override fun canShow(): Boolean {
-            val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            val permission = com.danielealbano.androidremotecontrolmcp.utils.PermissionUtils.isNotificationPermissionGranted(context)
             val channel =
                 NotificationManagerCompat
                     .from(context)
                     .getNotificationChannel(McpApplication.ARC_TUNNEL_STATUS_CHANNEL_ID)
-            return permission == PackageManager.PERMISSION_GRANTED &&
+            return permission &&
                 channel?.importance != NotificationManager.IMPORTANCE_NONE
         }
 
         override fun show(problem: ArcTunnelServiceProblem) {
-            val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            if (permission != PackageManager.PERMISSION_GRANTED) return
+            if (!com.danielealbano.androidremotecontrolmcp.utils.PermissionUtils.isNotificationPermissionGranted(context)) return
             val statusPage =
                 Intent(Intent.ACTION_VIEW, Uri.parse(ArcTunnelStatusPage.PAGE_URL))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

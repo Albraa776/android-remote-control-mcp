@@ -63,10 +63,16 @@ object PermissionUtils {
      * @return `true` if notification permission is granted, `false` otherwise.
      */
     fun isNotificationPermissionGranted(context: Context): Boolean =
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            // Runtime notification permission does not exist before Android 13; notifications are enabled
+            // unless the user turned them off in system settings.
+            androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
 
     /**
      * Checks whether the `CAMERA` runtime permission is granted.

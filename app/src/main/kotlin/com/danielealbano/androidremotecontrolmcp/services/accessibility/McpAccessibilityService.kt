@@ -2,7 +2,6 @@ package com.danielealbano.androidremotecontrolmcp.services.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.accessibilityservice.InputMethod
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
@@ -148,7 +147,6 @@ class McpAccessibilityService : AccessibilityService() {
         serviceScope = null
         currentPackageName = null
         currentActivityName = null
-        inputMethodInstance = null
         toolCallIndicator.onDisconnected()
         instance = null
 
@@ -228,12 +226,19 @@ class McpAccessibilityService : AccessibilityService() {
      *
      * @return [ScreenInfo] with width, height, densityDpi, and orientation.
      */
+    @Suppress("DEPRECATION")
     fun getScreenInfo(): ScreenInfo {
         val windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val metrics = windowManager.currentWindowMetrics
-        val bounds = metrics.bounds
-        val width = bounds.width()
-        val height = bounds.height()
+        val (width, height) =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                val bounds = windowManager.currentWindowMetrics.bounds
+                bounds.width() to bounds.height()
+            } else {
+                // WindowManager.currentWindowMetrics was added in API 30.
+                val displayMetrics = android.util.DisplayMetrics()
+                windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+                displayMetrics.widthPixels to displayMetrics.heightPixels
+            }
 
         val displayMetrics = resources.displayMetrics
         val densityDpi = displayMetrics.densityDpi
@@ -250,12 +255,6 @@ class McpAccessibilityService : AccessibilityService() {
             densityDpi = densityDpi,
             orientation = orientation,
         )
-    }
-
-    override fun onCreateInputMethod(): InputMethod {
-        val method = McpInputMethod(this)
-        inputMethodInstance = method
-        return method
     }
 
     private fun createToolCallIndicatorView(): TextView {
@@ -299,8 +298,7 @@ class McpAccessibilityService : AccessibilityService() {
                     AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
                 feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
                 flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
-                    AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
-                    AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
+                    AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
                 notificationTimeout = NOTIFICATION_TIMEOUT_MS
             }
         if (serviceInfo == null) {
@@ -334,8 +332,11 @@ class McpAccessibilityService : AccessibilityService() {
     suspend fun takeScreenshotBitmap(timeoutMs: Long = SCREENSHOT_TIMEOUT_MS): Bitmap? =
         screenshotPacer.paced { captureScreenshotBitmap(timeoutMs) }
 
-    private suspend fun captureScreenshotBitmap(timeoutMs: Long): Bitmap? =
-        withTimeoutOrNull(timeoutMs) {
+    @android.annotation.SuppressLint("NewApi")
+    private suspend fun captureScreenshotBitmap(timeoutMs: Long): Bitmap? {
+        // AccessibilityService.takeScreenshot() and TakeScreenshotCallback were added in API 30.
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return null
+        return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine { continuation ->
                 val executor = Executor { it.run() }
                 val callback =
@@ -363,12 +364,13 @@ class McpAccessibilityService : AccessibilityService() {
                 takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback)
             }
         }
+    }
 
     /**
-     * Returns true if screenshot capability is available. Always true on minSdk 33+.
+     * Returns true if the AccessibilityService screenshot capability is available (API 30+).
+     * On older releases screenshots use the Shizuku/su shell fallback in the screen-capture provider.
      */
-    @Suppress("FunctionOnlyReturningConstant")
-    fun canTakeScreenshot(): Boolean = true
+    fun canTakeScreenshot(): Boolean = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
 
     /**
      * Drops the framework's accessibility node cache for this service via [clearCache] (public
@@ -379,12 +381,11 @@ class McpAccessibilityService : AccessibilityService() {
      * clears the framework-side cache that backs [rootInActiveWindow]/[getWindows] traversal.
      */
     fun clearFrameworkNodeCache() {
-        clearCache()
+        // AccessibilityService.clearCache() was added in API 33.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            clearCache()
+        }
     }
-
-    class McpInputMethod(
-        service: AccessibilityService,
-    ) : InputMethod(service)
 
     companion object {
         private const val TAG = "MCP:AccessibilityService"
@@ -414,10 +415,6 @@ class McpAccessibilityService : AccessibilityService() {
          */
         @Volatile
         var instance: McpAccessibilityService? = null
-            private set
-
-        @Volatile
-        var inputMethodInstance: McpInputMethod? = null
             private set
 
         /**

@@ -168,13 +168,8 @@ fun StorageSettingsScreen(
 
                 builtinLocations.forEach { location ->
                     val builtin = BuiltinStorageLocation.fromLocationId(location.id)
-                    val readMediaPermissions =
-                        builtin
-                            ?.collections
-                            ?.mapNotNull { it.readMediaPermission }
-                            ?.distinct()
-                            .orEmpty()
-                    val requestPermissions = builtinRequestPermissions(builtin)
+                    val readMediaPermissions = builtinRequestPermissions(builtin)
+                    val requestPermissions = readMediaPermissions
                     BuiltinStorageLocationRow(
                         location = location,
                         accessLevel = location.accessLevel,
@@ -750,13 +745,20 @@ private fun BuiltinStorageLocationRow(
 
 /** Permissions to request for a builtin location's grant button. */
 internal fun builtinRequestPermissions(builtin: BuiltinStorageLocation?): List<String> {
+    if (builtin == null) return emptyList()
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+        // Android 9 uses the legacy shared-storage permissions instead of the scoped MediaStore permissions.
+        return listOf(
+            android.Manifest.permission.READ_EXTERNAL_STORAGE,
+            android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+        )
+    }
     val readMediaPermissions =
         builtin
-            ?.collections
-            ?.mapNotNull { it.readMediaPermission }
-            ?.distinct()
-            .orEmpty()
-    return if (builtin?.collections?.any { it.isVisual } == true) {
+            .collections
+            .mapNotNull { it.readMediaPermission }
+            .distinct()
+    return if (builtin.collections.any { it.isVisual }) {
         readMediaPermissions + android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
     } else {
         readMediaPermissions

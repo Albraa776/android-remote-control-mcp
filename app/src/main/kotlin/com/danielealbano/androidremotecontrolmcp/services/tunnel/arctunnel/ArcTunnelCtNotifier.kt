@@ -22,8 +22,7 @@ object ArcTunnelCtNotifier {
         context: Context,
         fqdn: String,
     ) {
-        val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-        if (permission != PackageManager.PERMISSION_GRANTED) return
+        if (!com.danielealbano.androidremotecontrolmcp.utils.PermissionUtils.isNotificationPermissionGranted(context)) return
         val pendingIntent =
             PendingIntent.getActivity(
                 context,

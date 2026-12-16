@@ -91,8 +91,8 @@ import com.danielealbano.androidremotecontrolmcp.services.storage.DownloadHttpCl
 import com.danielealbano.androidremotecontrolmcp.services.storage.DownloadHttpClientImpl
 import com.danielealbano.androidremotecontrolmcp.services.storage.FileOperationProvider
 import com.danielealbano.androidremotecontrolmcp.services.storage.FileOperationProviderImpl
+import com.danielealbano.androidremotecontrolmcp.services.storage.AdaptiveMediaStoreFileOperations
 import com.danielealbano.androidremotecontrolmcp.services.storage.MediaStoreFileOperations
-import com.danielealbano.androidremotecontrolmcp.services.storage.MediaStoreFileOperationsImpl
 import com.danielealbano.androidremotecontrolmcp.services.storage.PermissionChecker
 import com.danielealbano.androidremotecontrolmcp.services.storage.PermissionCheckerImpl
 import com.danielealbano.androidremotecontrolmcp.services.storage.StorageLocationProvider
@@ -304,7 +304,7 @@ abstract class ServiceModule {
 
     @Binds
     @Singleton
-    abstract fun bindMediaStoreFileOperations(impl: MediaStoreFileOperationsImpl): MediaStoreFileOperations
+    abstract fun bindMediaStoreFileOperations(impl: AdaptiveMediaStoreFileOperations): MediaStoreFileOperations
 
     @Binds
     @Singleton

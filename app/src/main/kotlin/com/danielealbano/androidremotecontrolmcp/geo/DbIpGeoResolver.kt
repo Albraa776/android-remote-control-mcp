@@ -36,7 +36,7 @@ class DbIpGeoResolver
          * DNS, so an untrusted header value cannot trigger a lookup. Overridable in tests (the Android class
          * is absent from the JVM test classpath).
          */
-        internal var numericParser: (String) -> InetAddress? = { InetAddresses.parseNumericAddress(it) }
+        internal var numericParser: (String) -> InetAddress? = { com.danielealbano.androidremotecontrolmcp.utils.IpAddressUtils.parseNumericAddress(it) }
 
         override fun resolve(ip: String?): GeoLocation? {
             val address = parseNumeric(ip)?.takeUnless { isNonRoutable(it) } ?: return null

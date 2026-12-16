@@ -124,7 +124,9 @@ class ArcTunnelEnrollService : Service() {
             return try {
                 context.startForegroundService(intent)
                 true
-            } catch (e: ForegroundServiceStartNotAllowedException) {
+            } catch (e: IllegalStateException) {
+                // ForegroundServiceStartNotAllowedException (API 31+) is an IllegalStateException; catching the
+                // API 31 type directly would fail to verify on Android 9.
                 Log.w(TAG, "foreground service start refused (app in the background)", e)
                 false
             }

@@ -17,7 +17,8 @@ fun AndroidRemoteControlMcpTheme(
 ) {
     val colorScheme =
         when {
-            dynamicColor -> {
+            dynamicColor && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> {
+                // Dynamic (Material You) colors are provided by the platform from Android 12 (API 31).
                 val context = LocalContext.current
                 if (darkTheme) {
                     dynamicDarkColorScheme(context)

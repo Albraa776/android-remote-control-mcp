@@ -34,11 +34,7 @@ class ElevationApprovalNotifierImpl
         }
 
         override fun post(request: PendingElevation) {
-            if (ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
+            if (!PermissionUtils.isNotificationPermissionGranted(context)) {
                 return
             }
             NotificationManagerCompat.from(context).notify(NOTIFICATION_TAG, request.id, build(request))

@@ -166,16 +166,17 @@ internal fun phoneName(
  * The default browser's package, or null when none is set. A link with a scheme and no host is handled by browsers
  * only, not by the apps that claim a site's links.
  */
+@Suppress("DEPRECATION")
 private fun defaultBrowser(context: Context): String? {
     val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE)
     val packageManager = context.packageManager
     val browsers =
         packageManager
-            .queryIntentActivities(probe, PackageManager.ResolveInfoFlags.of(0))
+            .queryIntentActivities(probe, 0)
             .map { it.activityInfo.packageName }
     val default =
         packageManager
-            .resolveActivity(probe, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+            .resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)
             ?.activityInfo
             ?.packageName
     return RegisterLinks.browserPackage(default, browsers)

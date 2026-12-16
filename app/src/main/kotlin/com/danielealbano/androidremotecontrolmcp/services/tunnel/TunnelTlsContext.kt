@@ -49,7 +49,11 @@ object TunnelTlsContext {
         allocator: ByteBufAllocator,
     ): SslHandler {
         val engine = context.newEngine(allocator)
-        engine.sslParameters = engine.sslParameters.apply { applicationProtocols = PROTOCOLS }
+        // SSLParameters.setApplicationProtocols needs Android 10 (API 29); on Android 9 the handshake runs without
+        // ALPN and HTTP/1.1 is negotiated by the handler.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            engine.sslParameters = engine.sslParameters.apply { applicationProtocols = PROTOCOLS }
+        }
         return SslHandler(engine)
     }
 

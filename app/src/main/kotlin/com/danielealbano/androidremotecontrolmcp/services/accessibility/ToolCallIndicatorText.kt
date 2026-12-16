@@ -47,7 +47,8 @@ internal fun installedAppLabel(
 ): String? {
     val label =
         runCatching {
-            val info = packageManager.getApplicationInfo(packageId, PackageManager.ApplicationInfoFlags.of(0))
+            @Suppress("DEPRECATION")
+            val info = packageManager.getApplicationInfo(packageId, 0)
             packageManager.getApplicationLabel(info).toString()
         }.getOrNull().orEmpty()
 

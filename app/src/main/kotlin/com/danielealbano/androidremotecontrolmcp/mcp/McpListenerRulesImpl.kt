@@ -117,6 +117,6 @@ class McpListenerRulesImpl internal constructor(
         val IPV4_LOOPBACK: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
 
         fun parseNumericAddressOrNull(text: String): InetAddress? =
-            if (InetAddresses.isNumericAddress(text)) InetAddresses.parseNumericAddress(text) else null
+            com.danielealbano.androidremotecontrolmcp.utils.IpAddressUtils.parseNumericAddress(text)
     }
 }

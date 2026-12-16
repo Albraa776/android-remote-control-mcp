@@ -126,13 +126,14 @@ class AppIconCache
          * the Notification Filter runs each time it opens, sorts them again after a language change.
          * Each pair is (packageId, appName).
          */
+        @Suppress("DEPRECATION")
         private fun getLaunchableAppsSorted(pm: PackageManager): List<Pair<String, String>> {
             val launchIntent =
                 android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
                     addCategory(android.content.Intent.CATEGORY_LAUNCHER)
                 }
             return pm
-                .queryIntentActivities(launchIntent, PackageManager.ResolveInfoFlags.of(0))
+                .queryIntentActivities(launchIntent, 0)
                 .mapNotNull { resolveInfo ->
                     val pkgName = resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
                     val label = resolveInfo.loadLabel(pm).toString()

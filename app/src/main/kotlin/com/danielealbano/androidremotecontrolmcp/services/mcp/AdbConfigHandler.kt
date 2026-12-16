@@ -36,7 +36,7 @@ class AdbConfigHandler(
     private val storageLocationProvider: StorageLocationProvider,
     private val serverLogRepository: ServerLogRepository,
     private val arcTunnelEnrollment: ArcTunnelEnrollment,
-    private val isIpLiteral: (String) -> Boolean = InetAddresses::isNumericAddress,
+    private val isIpLiteral: (String) -> Boolean = com.danielealbano.androidremotecontrolmcp.utils.IpAddressUtils::isNumericAddress,
 ) {
     private val shellAdbConfigApplier = ShellAdbConfigApplier(settingsRepository)
 

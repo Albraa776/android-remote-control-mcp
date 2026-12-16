@@ -42,7 +42,9 @@ class AndroidCallsPlatform
 
         override suspend fun callingSupported(): Boolean =
             withContext(ioDispatcher) {
-                context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING)
+                val features = context.packageManager
+                features.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING) ||
+                    (android.os.Build.VERSION.SDK_INT < 34 && features.hasSystemFeature(PackageManager.FEATURE_TELEPHONY))
             }
 
         @RequiresPermission(Manifest.permission.READ_PHONE_STATE)
@@ -59,25 +61,59 @@ class AndroidCallsPlatform
                     }
                 val handles =
                     telecom.callCapablePhoneAccounts.map {
-                        HandleData(it.id, it.componentName.flattenToString(), telephony.getSubscriptionId(it))
+                        HandleData(it.id, it.componentName.flattenToString(), handleSubscriptionId(it))
                     }
-                SimData(active, handles, SubscriptionManager.getDefaultVoiceSubscriptionId())
+                SimData(active, handles, defaultVoiceSubscriptionId())
+            }
+
+        @Suppress("DEPRECATION")
+        private fun handleSubscriptionId(handle: PhoneAccountHandle): Int =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                telephony.getSubscriptionId(handle)
+            } else {
+                // TelephonyManager.getSubscriptionId(PhoneAccountHandle) needs API 30. Before that the id of a
+                // SIM phone account handle is the subscription id as a string.
+                handle.id.toIntOrNull() ?: SubscriptionManager.INVALID_SUBSCRIPTION_ID
+            }
+
+        private fun defaultVoiceSubscriptionId(): Int =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                SubscriptionManager.getDefaultVoiceSubscriptionId()
+            } else {
+                @Suppress("DEPRECATION")
+                SubscriptionManager.getDefaultVoiceSubId()
             }
 
         @RequiresPermission(Manifest.permission.READ_PHONE_NUMBERS)
         override suspend fun phoneNumber(subscriptionId: Int): String =
-            withContext(ioDispatcher) { subscriptions.getPhoneNumber(subscriptionId) }
+            withContext(ioDispatcher) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    subscriptions.getPhoneNumber(subscriptionId)
+                } else {
+                    // SubscriptionManager.getPhoneNumber(int) was added in API 33.
+                    @Suppress("DEPRECATION")
+                    telephony.createForSubscriptionId(subscriptionId).line1Number.orEmpty()
+                }
+            }
 
         @RequiresPermission(Manifest.permission.READ_PHONE_STATE)
         override suspend fun callState(subscriptionId: Int): Int =
-            withContext(ioDispatcher) { telephony.createForSubscriptionId(subscriptionId).callStateForSubscription }
+            withContext(ioDispatcher) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    telephony.createForSubscriptionId(subscriptionId).callStateForSubscription
+                } else {
+                    // TelephonyManager.getCallStateForSubscription() was added in API 31.
+                    @Suppress("DEPRECATION")
+                    telephony.createForSubscriptionId(subscriptionId).callState
+                }
+            }
 
         @Suppress("DEPRECATION")
         override suspend fun currentCallNumber(subscriptionId: Int): String? =
             withContext(ioDispatcher) {
                 val manager = telephony.createForSubscriptionId(subscriptionId)
                 val first = CompletableDeferred<String?>()
-                val listener = CallStateListener(context.mainExecutor) { _, number -> first.complete(number) }
+                val listener = CallStateListener { _, number -> first.complete(number) }
                 manager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
                 try {
                     withTimeoutOrNull(CURRENT_NUMBER_TIMEOUT_MS) { first.await() }?.takeIf { it.isNotEmpty() }
@@ -118,7 +154,7 @@ class AndroidCallsPlatform
         @Suppress("DEPRECATION")
         override fun registerCallStateListener(callback: (state: Int, number: String?) -> Unit): AutoCloseable {
             val manager = telephony
-            val listener = CallStateListener(context.mainExecutor, callback)
+            val listener = CallStateListener(callback)
             manager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
             return AutoCloseable { manager.listen(listener, PhoneStateListener.LISTEN_NONE) }
         }
@@ -127,9 +163,8 @@ class AndroidCallsPlatform
 /** The legacy listener: the only call state callback that carries the number (with READ_CALL_LOG). */
 @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 private class CallStateListener(
-    executor: Executor,
     private val onState: (state: Int, number: String?) -> Unit,
-) : PhoneStateListener(executor) {
+) : PhoneStateListener(android.os.Looper.getMainLooper()) {
     override fun onCallStateChanged(
         state: Int,
         phoneNumber: String?,

@@ -132,7 +132,10 @@ class ArcTunnelDialBack(
         socket.sslParameters =
             socket.sslParameters.apply {
                 serverNames = listOf(SNIHostName(controlHost))
-                applicationProtocols = arrayOf("http/1.1")
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    // SSLParameters.setApplicationProtocols was added in API 29.
+                    applicationProtocols = arrayOf("http/1.1")
+                }
                 endpointIdentificationAlgorithm = "HTTPS"
             }
         socket.startHandshake()

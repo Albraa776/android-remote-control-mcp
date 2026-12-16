@@ -82,10 +82,22 @@ class AndroidContactsPlatform
 
         override suspend fun localAccount(): AccountKey =
             withContext(ioDispatcher) {
-                AccountKey(
-                    ContactsContract.RawContacts.getLocalAccountType(context),
-                    ContactsContract.RawContacts.getLocalAccountName(context),
-                )
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    AccountKey(
+                        ContactsContract.RawContacts.getLocalAccountType(context),
+                        ContactsContract.RawContacts.getLocalAccountName(context),
+                    )
+                } else {
+                    // RawContacts.getLocalAccountType/Name were added in API 30. They read the framework's
+                    // config_rawContactsLocalAccount* string resources, which are resolved here by name. When absent
+                    // the null account (Android's local contact account before API 30) is returned.
+                    val resources = context.resources
+                    val typeId = resources.getIdentifier("config_rawContactsLocalAccountType", "string", "android")
+                    val nameId = resources.getIdentifier("config_rawContactsLocalAccountName", "string", "android")
+                    val type = if (typeId != 0) runCatching { resources.getString(typeId) }.getOrNull() else null
+                    val name = if (nameId != 0) runCatching { resources.getString(nameId) }.getOrNull() else null
+                    AccountKey(type?.takeIf { it.isNotEmpty() }, name?.takeIf { it.isNotEmpty() })
+                }
             }
 
         override suspend fun openPhoto(contactId: Long): ByteArray? =
